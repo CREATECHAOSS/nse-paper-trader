@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14221f">
+  <meta name="description" content="Paper trading dashboard for rules-based Indian equity ETF portfolios.">
+  <title>India ETF Paper Trader</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <aside class="sidebar" aria-label="Dashboard navigation">
+    <a class="brand" href="#overview" aria-label="India ETF Paper Trader overview">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">Paper Trader<span>India ETFs</span></span>
+    </a>
+    <nav class="navigation" aria-label="Sections">
+      <a aria-current="location" href="#overview"><span class="nav-icon icon-overview" aria-hidden="true"></span>Overview</a>
+      <a href="#performance"><span class="nav-icon icon-performance" aria-hidden="true"></span>Performance</a>
+      <a href="#models"><span class="nav-icon icon-models" aria-hidden="true"></span>Models</a>
+      <a href="#activity"><span class="nav-icon icon-activity" aria-hidden="true"></span>Activity</a>
+    </nav>
+    <div class="sidebar-status"><span class="status-dot"></span><div><strong>Paper only</strong><span>No brokerage connection</span></div></div>
+  </aside>
+
+  <main class="workspace" id="main">
+    <div class="page">
+      <header class="page-header anchor" id="overview">
+        <div>
+          <p class="eyebrow">Portfolio monitor</p>
+          <h1>India ETF paper trader</h1>
+          <p class="intro">Paper trading updates automatically after market close.</p>
+        </div>
+        <div class="as-of" id="feed-header" aria-live="polite">
+          <span class="status-dot status-idle"></span>
+          <div><span>Market data</span><strong id="market-date">Loading…</strong></div>
+        </div>
+      </header>
+
+      <section class="controls" aria-label="Paper portfolio controls">
+        <label class="select-model" for="model-select"><span>Selected model</span><select id="model-select" disabled><option>Loading models…</option></select></label>
+        <div class="capital-control"><span id="capital-label">Starting capital</span><div class="segmented capital" role="group" aria-labelledby="capital-label">
+          <button type="button" data-capital="300000" aria-pressed="false">₹3 lakh</button>
+          <button type="button" data-capital="1000000" aria-pressed="true">₹10 lakh</button>
+          <button type="button" data-capital="5000000" aria-pressed="false">₹50 lakh</button>
+        </div></div>
+      </section>
+
+      <div id="feed-message" class="notice" role="status" hidden><span id="feed-detail"></span><button type="button" id="retry-feed" hidden>Retry</button></div>
+      <section class="metrics" aria-label="Selected model paper metrics">
+        <article class="metric metric-primary"><p>Paper account value</p><strong id="paper-nav">—</strong><span id="paper-capital">Starting capital ₹10 lakh</span></article>
+        <article class="metric"><p>Paper return</p><strong id="paper-return">—</strong><span id="paper-start">Since paper inception</span></article>
+        <article class="metric"><p>Current paper drawdown</p><strong id="paper-drawdown">—</strong><span>From the paper account’s peak</span></article>
+        <article class="metric"><p>Paper fills</p><strong id="paper-fills">—</strong><span id="fill-summary">For this model and capital</span></article>
+      </section>
+
+      <section id="performance" class="performance anchor" aria-labelledby="performance-title">
+        <article class="panel main-chart">
+          <div class="panel-header">
+            <div><h2 id="performance-title">Performance</h2><p id="chart-subtitle">Loading portfolio history…</p></div>
+            <div class="segmented" role="group" aria-label="Performance data">
+              <button id="source-historical" type="button" data-source="historical" aria-pressed="true">Historical</button>
+              <button id="source-paper" type="button" data-source="paper" aria-pressed="false">Paper</button>
+            </div>
+          </div>
+          <div class="chart-toolbar">
+            <div class="segmented chart-metric" role="group" aria-label="Chart metric">
+              <button type="button" data-metric="nav" aria-pressed="true">Account value</button>
+              <button type="button" data-metric="drawdown" aria-pressed="false">Drawdown</button>
+            </div>
+            <div id="range-control" class="segmented range" role="group" aria-label="Chart date range">
+              <button type="button" data-range="1" aria-pressed="false">1Y</button>
+              <button type="button" data-range="3" aria-pressed="false">3Y</button>
+              <button type="button" data-range="5" aria-pressed="true">5Y</button>
+              <button type="button" data-range="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+          <div class="chart-stage" id="chart-stage">
+            <canvas id="performance-chart" tabindex="0" aria-label="Portfolio history chart. Use left and right arrow keys to inspect observations."></canvas>
+            <div id="chart-empty" class="chart-empty" hidden></div>
+            <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+            <output id="chart-accessible" class="sr-only" aria-live="polite"></output>
+          </div>
+          <div class="chart-footer"><div id="chart-legend" class="chart-legend" aria-label="Chart legend"></div><p id="chart-note"></p></div>
+        </article>
+
+        <article class="panel allocation-panel" aria-labelledby="allocation-title">
+          <div class="panel-header"><div><h2 id="allocation-title">Current allocation</h2><p id="allocation-note">Loading selected model…</p></div></div>
+          <div class="allocation-content" id="allocation-content">
+            <div id="allocation-bar" class="allocation-bar" aria-hidden="true"></div>
+            <ul id="allocation-list" class="allocation-list"></ul>
+          </div>
+          <div class="review-status">
+            <span class="status-dot status-idle" id="signal-dot"></span>
+            <div><strong id="signal-title">Next paper action</strong><p id="signal-note">Loading the latest snapshot…</p><ul class="planned-orders" id="planned-orders" hidden></ul></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel portfolio-models anchor" id="models" aria-labelledby="models-title">
+        <div class="panel-header"><div><h2 id="models-title">Compare models</h2><p id="comparison-range">Historical simulation with a common comparison window.</p></div></div>
+        <div class="table-scroll"><table aria-describedby="comparison-range">
+          <thead><tr><th scope="col">Model</th><th scope="col">Return per year</th><th scope="col">Annual volatility</th><th scope="col">Worst drawdown</th><th scope="col">Paper return</th></tr></thead>
+          <tbody id="models-body"><tr><td colspan="5">Loading models…</td></tr></tbody>
+        </table></div>
+        <div class="selected-rules" id="model-rules" hidden><h3 id="model-rules-title">Model rules</h3><p id="model-description"></p><ul id="rules-list"></ul></div>
+      </section>
+
+      <section class="panel activity anchor" id="activity" aria-labelledby="activity-title">
+        <div class="panel-header"><div><h2 id="activity-title">Paper activity</h2><p id="activity-note">Simulated orders for the selected model and starting capital.</p></div></div>
+        <div class="table-scroll" id="orders-wrap" hidden><table>
+          <thead><tr><th scope="col">Date</th><th scope="col">Instrument</th><th scope="col">Side</th><th scope="col">Units</th><th scope="col">Price</th><th scope="col">Status</th></tr></thead>
+          <tbody id="orders-body"></tbody>
+        </table></div>
+        <p id="activity-empty" class="activity-empty">Loading the orders ledger…</p>
+      </section>
+
+      <footer class="footer"><p>Historical performance is simulated. Paper orders use virtual capital.</p><a href="https://github.com/CREATECHAOSS/nse-paper-trader#how-it-works">How it works</a><a href="#overview">Back to overview <span aria-hidden="true">↑</span></a></footer>
+    </div>
+  </main>
+</body>
+</html>

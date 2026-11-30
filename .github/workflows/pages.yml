@@ -1,0 +1,88 @@
+name: Paper trader and GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # 19:17 IST after NSE's final files, 21:13 IST as a retry.
+    - cron: '47 13 * * *'
+    - cron: '43 15 * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: nse-paper-pages
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install paper-model dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Restore verified session downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: .runtime/market
+          key: nse-session-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nse-session-cache-v1-
+      - name: Refresh paper books
+        env:
+          PAPER_SEED_PARTS: ${{ vars.PAPER_SEED_PARTS }}
+          PAPER_SEED_01: ${{ secrets.PAPER_SEED_01 }}
+          PAPER_SEED_02: ${{ secrets.PAPER_SEED_02 }}
+          PAPER_SEED_03: ${{ secrets.PAPER_SEED_03 }}
+          PAPER_SEED_04: ${{ secrets.PAPER_SEED_04 }}
+          PAPER_SEED_05: ${{ secrets.PAPER_SEED_05 }}
+          PAPER_SEED_06: ${{ secrets.PAPER_SEED_06 }}
+          PAPER_SEED_07: ${{ secrets.PAPER_SEED_07 }}
+          PAPER_SEED_08: ${{ secrets.PAPER_SEED_08 }}
+          PAPER_SEED_09: ${{ secrets.PAPER_SEED_09 }}
+          PAPER_SEED_10: ${{ secrets.PAPER_SEED_10 }}
+          PAPER_SEED_11: ${{ secrets.PAPER_SEED_11 }}
+          PAPER_SEED_12: ${{ secrets.PAPER_SEED_12 }}
+        run: python scripts/refresh.py
+      - name: Save verified session downloads
+        uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: .runtime/market
+          key: nse-session-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Persist the published paper snapshot
+        if: github.event_name != 'push'
+        run: |
+          if ! git diff --quiet -- data/dashboard.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add data/dashboard.json
+            git commit -m 'Update verified paper books'
+            git push origin HEAD:main
+          fi
+      - name: Package public dashboard
+        run: |
+          mkdir -p _site/data
+          cp index.html styles.css app.js .nojekyll _site/
+          if [ -f favicon.svg ]; then cp favicon.svg _site/; fi
+          cp data/dashboard.json _site/data/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
