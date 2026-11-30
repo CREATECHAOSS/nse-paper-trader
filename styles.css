@@ -147,10 +147,32 @@ tbody tr.model-active { background: #f0f7ef; }
 .row-select:hover { text-decoration-color: currentColor; }
 .row-detail { display: block; margin-top: 4px; color: var(--quiet); font-size: 11px; }
 .selected-rules { border-top: 1px solid var(--rule); padding: 13px 20px 15px; }
-.selected-rules h3 { margin: 0 0 5px; font-size: 14px; }
-.selected-rules p, .selected-rules ul, .activity-empty { margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.5; }
-.selected-rules ul { margin-top: 7px; padding-left: 17px; }
-.selected-rules li + li { margin-top: 3px; }
+.activity-empty { margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.5; }
+.strategy-guide { margin-bottom: 18px; }
+.guide-content { padding: 0 20px 18px; }
+.guide-blocks { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 18px; padding: 9px 0 17px; border-bottom: 1px solid var(--rule); }
+.guide-blocks h3, .guide-subtitle { margin: 0 0 6px; font-size: 14px; }
+.guide-blocks p, .guide-text { margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.5; }
+.guide-subtitle { margin-top: 17px; }
+.history-events { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 0; margin: 12px 0; list-style: none; }
+.history-event { min-width: 0; border: 1px solid var(--rule); border-radius: 10px; background: #f7faf6; }
+.event-button { display: grid; gap: 5px; width: 100%; padding: 10px; border: 0; border-radius: inherit; background: none; text-align: left; }
+.event-button:hover, .event-button[aria-pressed="true"] { background: var(--green-soft); }
+.event-top { display: grid; grid-template-columns: auto 1fr auto; gap: 7px; align-items: start; font-size: 13px; line-height: 1.3; }
+.event-number { display: inline-grid; place-items: center; flex: none; min-width: 19px; height: 18px; padding-inline: 4px; border-radius: 5px; color: #fff; background: var(--green); font-size: 11px; font-weight: 700; }
+.loss .event-number { background: var(--red); }
+.event-return, .annual-list strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.gain .event-return, .annual-list .gain strong { color: var(--green); }
+.loss .event-return, .annual-list .loss strong { color: var(--red); }
+.event-dates, .event-detail { display: block; color: var(--secondary); font-size: 12px; line-height: 1.4; }
+.event-source { display: block; width: fit-content; margin: 0 10px 9px; color: var(--green); font-size: 12px; text-underline-offset: 2px; }
+.guide-source { display: inline-block; margin-top: 6px; color: var(--green); font-size: 12px; text-underline-offset: 2px; }
+.tooltip-event { margin-top: 4px; color: var(--secondary); font-size: 11px; }
+.annual-history { border-top: 1px solid var(--rule); }
+.annual-history summary { padding: 12px 0 4px; cursor: pointer; font-size: 13px; font-weight: 700; }
+.annual-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 7px; list-style: none; margin: 8px 0 0; padding: 0; }
+.annual-list button { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 5px; padding: 7px 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); font-size: 12px; text-align: left; }
+.annual-list button:hover, .annual-list button[aria-pressed="true"] { background: var(--green-soft); }
 .activity-empty { padding: 6px 20px 18px; }
 .activity th:nth-child(2), .activity th:nth-child(3), .activity th:last-child, .activity td:nth-child(2), .activity td:nth-child(3), .activity td:last-child { text-align: left; }
 .fill-badge { display: inline-block; border-radius: 12px; background: var(--green-soft); color: #245d42; font-size: 11px; font-weight: 650; padding: 3px 7px; }
@@ -187,7 +209,10 @@ tbody tr.model-active { background: #f0f7ef; }
   .chart-toolbar { margin-inline: 13px; }
   .chart-footer { padding-inline: 13px; }
   .allocation-content { padding-inline: 14px; }
-  .selected-rules { padding-inline: 14px; }
+  .strategy-guide { margin-bottom: 12px; }
+  .guide-content { padding-inline: 14px; }
+  .guide-blocks { grid-template-columns: 1fr; gap: 12px; }
+  .history-events { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .sidebar { flex-wrap: wrap; justify-content: center; padding: 10px 12px 8px; gap: 6px; }

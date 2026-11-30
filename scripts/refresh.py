@@ -41,6 +41,8 @@ def verify(bundle):
         raise ValueError('Invalid paper session range')
     capitals = set(map(str, bundle['capitals']))
     for model in bundle['models']:
+        if not all(model.get('guide', {}).get(key) for key in ('rule', 'upside', 'risk')):
+            raise ValueError(f'Missing strategy guide for {model["id"]}')
         if model['kind'] == 'benchmark':
             continue
         if set(model.get('accounts', {})) != capitals:

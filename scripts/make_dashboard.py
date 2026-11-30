@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from paper_accounts import PaperRules, paper_book, proxy_book
+from strategy_history import guidance, timeline
 
 
 SITE = Path(__file__).resolve().parents[1]
@@ -341,6 +342,9 @@ def build_dashboard(research_root, seed_root, market_dir):
     for name, row in standard.iterrows():
         description, risk, cadence, rule = core_rule(name, backtest)
         nav = (1 + returns[name]).cumprod() * 100
+        start = pd.Timestamp(backtest.START)
+        if start < nav.index[0]:
+            nav = pd.concat([pd.Series([100.0], index=[start]), nav])
         models.append(make_paper(model_id(name), name, "ETF research", description, risk, rule, cadence, None, "open",
                                  configurations[name][2], historical(row, nav, source="ETF research replay")))
 
@@ -375,6 +379,12 @@ def build_dashboard(research_root, seed_root, market_dir):
                        "historical": historical(row, curve, source="Synthetic replay from official Nifty 50 TRI"),
                        "accounts": account_history(accounts)})
     models.extend(benchmark_models(research_root, seed_root))
+    for model in models:
+        rule, useful, risk = guidance(model)
+        model["guide"] = {"rule": rule, "upside": useful, "risk": risk,
+                          **timeline(model["historical"]["history"])}
+        if model["kind"] == "benchmark":
+            model["guide"]["source"] = "https://www.niftyindices.com/Methodology/Method_NIFTY_Equity_Indices.pdf"
     return {"version": 1, "market": market, "paperStart": START.isoformat(), "capitals": CAPITALS,
             "defaultModel": DEFAULT_MODEL, "models": models}
 

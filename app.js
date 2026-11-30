@@ -33,6 +33,8 @@ const view = {
   range: "5",
   chart: null,
   hover: null,
+  highlightDate: null,
+  highlightStart: null,
 };
 
 function currency(value) { return Number.isFinite(value) ? fullCurrency.format(value) : "—"; }
@@ -77,6 +79,9 @@ function selectModel(id) {
   const model = view.data.models.find((item) => item.id === id);
   if (!model) return;
   view.model = model;
+  view.highlightDate = null;
+  view.highlightStart = null;
+  if (model.kind === "benchmark") view.source = "historical";
   byId("model-select").value = id;
   savePreferences();
   render();
@@ -172,6 +177,7 @@ function render() {
   if (!view.model) return;
   for (const button of capitalButtons) button.setAttribute("aria-pressed", Number(button.dataset.capital) === view.capital);
   renderPaper();
+  renderGuide();
   renderModels();
   renderChart();
 }
@@ -250,6 +256,57 @@ function tradeSide(value) {
   return typeof value === "string" && value ? value.slice(0, 1).toUpperCase() + value.slice(1).toLowerCase() : "—";
 }
 
+function renderGuide() {
+  const guide = view.model.guide;
+  byId("strategy-guide").hidden = !guide;
+  if (!guide) return;
+  setText("strategy-name", view.model.name);
+  setText("strategy-rule", guide.rule);
+  setText("strategy-upside", guide.upside);
+  setText("strategy-risk", guide.risk);
+  const source = byId("strategy-source");
+  source.hidden = !guide.source;
+  if (guide.source) source.href = guide.source;
+  const events = guide.events || [];
+  byId("history-empty").hidden = events.length > 0;
+  byId("history-events").replaceChildren(...events.map((event, index) => {
+    const polarity = event.value < 0 ? "loss" : event.value > 0 ? "gain" : "neutral";
+    const card = recordElement("li", undefined, `history-event ${polarity}`);
+    const button = recordElement("button", undefined, "event-button");
+    button.type = "button";
+    button.dataset.historyDate = event.date;
+    button.dataset.historyStart = event.start;
+    button.dataset.historyMetric = event.id === "drawdown" ? "drawdown" : "nav";
+    button.setAttribute("aria-pressed", event.date === view.highlightDate);
+    const top = recordElement("span", undefined, "event-top");
+    top.append(recordElement("span", index + 1, "event-number"), recordElement("strong", event.title),
+      recordElement("span", percent(event.value, { signed: true, digits: 1 }), "event-return"));
+    const dates = `${sessionDate(event.start)} – ${sessionDate(event.date)}`;
+    button.append(top, recordElement("span", dates, "event-dates"), recordElement("span", event.detail, "event-detail"));
+    card.append(button);
+    if (event.url) {
+      const link = recordElement("a", event.source, "event-source");
+      link.href = event.url;
+      card.append(link);
+    }
+    return card;
+  }));
+  byId("annual-returns").replaceChildren(...(guide.years || []).map((entry) => {
+    const line = recordElement("li");
+    const date = entry.partial ? `${entry.year} partial` : String(entry.year);
+    const button = recordElement("button", undefined, entry.value < 0 ? "loss" : "gain");
+    button.type = "button";
+    button.dataset.historyDate = entry.date;
+    button.dataset.historyStart = entry.start;
+    button.dataset.historyMetric = "nav";
+    button.setAttribute("aria-pressed", entry.date === view.highlightDate);
+    button.title = `${sessionDate(entry.start)} – ${sessionDate(entry.date)}`;
+    button.append(recordElement("span", date), recordElement("strong", percent(entry.value, { signed: true, digits: 1 })));
+    line.append(button);
+    return line;
+  }));
+}
+
 function renderModels() {
   const body = byId("models-body");
   body.replaceChildren(...view.data.models.map((model) => {
@@ -272,13 +329,6 @@ function renderModels() {
   }));
   const rangeText = typeof view.data.comparisonNote === "string" ? view.data.comparisonNote : "Historical simulations. Paper returns use separate virtual accounts.";
   setText("comparison-range", rangeText);
-  setText("model-rules-title", `${view.model.name} rules`);
-  setText("model-description", typeof view.model.description === "string" ? view.model.description : "");
-  const rules = Array.isArray(view.model.rules) ? view.model.rules.filter((item) => typeof item === "string") : [];
-  const rulesList = byId("rules-list");
-  rulesList.replaceChildren(...rules.map((rule) => recordElement("li", rule)));
-  rulesList.hidden = !rules.length;
-  byId("model-rules").hidden = !view.model.description && !rules.length;
 }
 
 function benchmark() {
@@ -307,25 +357,29 @@ function chartRange(series) {
   const startDate = new Date(latest);
   if (view.range !== "all" && view.source === "historical") startDate.setUTCFullYear(startDate.getUTCFullYear() - Number(view.range));
   const requestedStart = view.range === "all" || view.source === "paper" ? earliest : Math.max(earliest, +startDate);
-  let start = requestedStart;
-
-  // A displayed benchmark uses the same starting date and scale as the selected model.
-  const comparison = series[1];
-  if (comparison?.points.length) {
-    const benchmarkDates = new Set(comparison.points.map((point) => point.time));
-    const common = series[0].points.find((point) => point.time >= requestedStart && benchmarkDates.has(point.time));
-    if (common) start = common.time;
-    else series = [series[0]];
-  }
-  return series.map((line) => {
-    const inRange = line.points.filter((point) => point.time >= start && point.time <= latest);
-    const base = inRange[0]?.value;
-    const points = inRange.map((point) => ({
+  const primary = series[0];
+  const selected = primary.points.filter((point) => point.time >= requestedStart && point.time <= latest);
+  if (!selected.length) return [];
+  const primaryBase = selected[0].value;
+  function normalize(line, observations, base, anchor) {
+    const points = observations.map((point) => ({
       ...point,
-      plotted: view.metric === "drawdown" ? point.drawdown : view.source === "historical" && base > 0 ? point.value * view.capital / base : point.value,
+      plotted: view.metric === "drawdown" ? point.drawdown : view.source === "historical" && base > 0 ? point.value * anchor / base : point.value,
     }));
     return { ...line, points };
-  }).filter((line) => line.points.length);
+  }
+  const lines = [normalize(primary, selected, primaryBase, view.capital)];
+  const comparison = series[1];
+  if (!comparison?.points.length) return lines;
+
+  const targetByTime = new Map(selected.map((point) => [point.time, point]));
+  const matched = comparison.points.find((point) => targetByTime.has(point.time));
+  if (matched && primaryBase > 0) {
+    const anchor = targetByTime.get(matched.time).value * view.capital / primaryBase;
+    const observations = comparison.points.filter((point) => point.time >= matched.time && point.time <= latest);
+    lines.push(normalize(comparison, observations, matched.value, anchor));
+  }
+  return lines;
 }
 
 function renderChart() {
@@ -356,8 +410,11 @@ function renderChart() {
   const points = series[0].points;
   const start = points[0];
   const end = points.at(-1);
-  setText("chart-subtitle", `${paper ? "Paper account" : "Historical simulation"} · ${sessionDate(start.date)}${start.time === end.time ? "" : ` – ${sessionDate(end.date)}`}`);
-  const chartNote = view.metric === "drawdown" ? "Measured from each series’ prior peak." : !paper ? "Each series starts at the selected capital." : "Simulated account value after any posted fees.";
+  const source = paper ? "Paper account" : view.model.kind === "benchmark" ? "Published index" : "Historical simulation";
+  setText("chart-subtitle", `${source} · ${sessionDate(start.date)}${start.time === end.time ? "" : ` – ${sessionDate(end.date)}`}`);
+  const chartNote = paper ? "Simulated account value after any posted fees."
+    : view.metric === "drawdown" ? "Month-end declines from each series’ prior high."
+    : "Month-end values. The benchmark joins at the first shared observation.";
   setText("chart-note", chartNote);
   byId("chart-legend").replaceChildren(...series.map((line) => {
     const label = recordElement("span", undefined, "legend-item");
@@ -373,7 +430,12 @@ function renderChart() {
   const padding = view.metric === "drawdown" ? Math.max(0.01, Math.abs(observedMin) / 10) : Math.max(observedMax * 0.035, (observedMax - observedMin) / 12, 1);
   const low = view.metric === "drawdown" ? observedMin - padding : Math.max(0, observedMin - padding);
   const high = view.metric === "drawdown" ? 0 : observedMax + padding;
-  view.chart = { series, start: start.time, end: end.time, low, high };
+  const events = paper ? [] : (view.model.guide?.events || []);
+  view.chart = { series, start: start.time, end: end.time, low, high, events };
+  if (!paper && view.highlightDate) {
+    const highlighted = points.findIndex((point) => point.date === view.highlightDate);
+    if (highlighted >= 0) view.hover = highlighted;
+  }
   drawChart();
 }
 
@@ -407,6 +469,14 @@ function drawChart() {
   const x = (time) => single ? (left + right) / 2 : left + (time - chart.start) * (right - left) / (chart.end - chart.start);
   const y = (value) => bottom - (value - chart.low) * (bottom - top) / (chart.high - chart.low);
   chart.geometry = { left, right, top, bottom, x, y };
+  if (view.source === "historical" && view.highlightDate && !single) {
+    const start = Math.max(chart.start, sessionTime(view.highlightStart));
+    const end = Math.min(chart.end, sessionTime(view.highlightDate));
+    if (start < end) {
+      context.fillStyle = "#ddebde";
+      context.fillRect(x(start), top, x(end) - x(start), bottom - top);
+    }
+  }
 
   context.font = "11px Segoe UI, sans-serif";
   context.fillStyle = "#52665a";
@@ -467,7 +537,47 @@ function drawChart() {
     context.fillStyle = line.color;
     context.fill();
   }
+  drawEvents(chart);
   if (view.hover !== null) drawCursor(chart, width);
+}
+
+function drawEvents(chart) {
+  if (!chart.events.length) return;
+  const { left, right, top, bottom, x, y } = chart.geometry;
+  const points = new Map(chart.series[0].points.map((point) => [point.date, point]));
+  const markers = new Map();
+  chart.events.forEach((event, index) => {
+    if (!points.has(event.date)) return;
+    if (!markers.has(event.date)) markers.set(event.date, []);
+    markers.get(event.date).push({ index: index + 1, loss: event.value < 0 });
+  });
+  context.save();
+  context.font = "bold 9px Segoe UI, sans-serif";
+  context.textBaseline = "middle";
+  context.textAlign = "center";
+  for (const [date, entries] of markers) {
+    const point = points.get(date);
+    const label = entries.map((entry) => entry.index).join("/");
+    const half = Math.max(9, context.measureText(label).width / 2 + 4);
+    const dot = x(point.time);
+    const level = y(point.plotted);
+    const center = Math.max(left + half, Math.min(dot, right - half));
+    const raised = level < top + 25 ? level + 17 : level - 17;
+    const marker = Math.max(top + 10, Math.min(raised, bottom - 10));
+    context.fillStyle = entries.some((entry) => entry.loss) ? "#9f3340" : "#1a654c";
+    context.strokeStyle = context.fillStyle;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(dot, level);
+    context.lineTo(center, marker);
+    context.stroke();
+    context.beginPath();
+    context.roundRect(center - half, marker - 8, half * 2, 16, 5);
+    context.fill();
+    context.fillStyle = "#fff";
+    context.fillText(label, center, marker + 0.5);
+  }
+  context.restore();
 }
 
 function nearestIndex(points, time) {
@@ -517,6 +627,11 @@ function drawCursor(chart, width) {
     tooltip.append(row);
     descriptions.push(`${line.name} ${value}`);
   }
+  for (const event of chart.events.filter((entry) => entry.date === point.date)) {
+    const description = `${event.title} ${percent(event.value, { signed: true, digits: 1 })}`;
+    tooltip.append(recordElement("div", description, "tooltip-event"));
+    descriptions.push(description);
+  }
   tooltip.hidden = false;
   const available = right - left;
   const placeAfter = position < left + available / 2;
@@ -556,6 +671,26 @@ byId("models-body").addEventListener("click", (event) => {
   replacement?.focus({ preventScroll: true });
 });
 byId("retry-feed").addEventListener("click", loadData);
+byId("strategy-guide").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-history-date]");
+  if (!button) return;
+  const { historyDate, historyStart, historyMetric } = button.dataset;
+  const spanStart = sessionTime(historyStart);
+  const end = sessionTime(historyDate);
+  if (view.source !== "historical" || !view.chart || spanStart < view.chart.start || end > view.chart.end) {
+    view.range = "all";
+  }
+  view.source = "historical";
+  view.metric = historyMetric;
+  view.highlightDate = historyDate;
+  view.highlightStart = historyStart;
+  for (const item of byId("strategy-guide").querySelectorAll("button[data-history-date]")) {
+    item.setAttribute("aria-pressed", item.dataset.historyDate === historyDate && item.dataset.historyStart === historyStart);
+  }
+  renderChart();
+  canvas.focus({ preventScroll: true });
+  byId("performance").scrollIntoView();
+});
 
 function pointAtPointer(event) {
   const chart = view.chart;

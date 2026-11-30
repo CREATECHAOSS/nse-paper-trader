@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#14221f">
   <meta name="description" content="Paper trading dashboard for rules-based Indian equity ETF portfolios.">
   <title>India ETF Paper Trader</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=history-guide">
+  <script src="app.js?v=history-guide" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to dashboard</a>
@@ -19,6 +19,7 @@
     <nav class="navigation" aria-label="Sections">
       <a aria-current="location" href="#overview"><span class="nav-icon icon-overview" aria-hidden="true"></span>Overview</a>
       <a href="#performance"><span class="nav-icon icon-performance" aria-hidden="true"></span>Performance</a>
+      <a href="#strategy-guide">Strategy guide</a>
       <a href="#models"><span class="nav-icon icon-models" aria-hidden="true"></span>Models</a>
       <a href="#activity"><span class="nav-icon icon-activity" aria-hidden="true"></span>Activity</a>
     </nav>
@@ -98,13 +99,33 @@
         </article>
       </section>
 
+      <section class="panel strategy-guide anchor" id="strategy-guide" aria-labelledby="strategy-title" hidden>
+        <div class="panel-header"><div><h2 id="strategy-title">Strategy guide</h2><p id="strategy-name"></p></div></div>
+        <div class="guide-content">
+          <div class="guide-blocks">
+            <div><h3>How it works</h3><p id="strategy-rule"></p><a class="guide-source" id="strategy-source" hidden>NSE index methodology</a></div>
+            <div><h3>When it can help</h3><p id="strategy-upside"></p></div>
+            <div><h3>What can go wrong</h3><p id="strategy-risk"></p></div>
+          </div>
+
+          <h3 class="guide-subtitle">Historical turning points</h3>
+          <p class="guide-text" id="history-intro">Select an event to locate it on the chart. Returns use month-end observations. Daily losses can be larger.</p>
+          <ol class="history-events" id="history-events" aria-describedby="history-intro"></ol>
+          <p class="guide-text" id="history-empty" hidden>No historical turning points are available for this model.</p>
+
+          <details class="annual-history">
+            <summary>Returns by calendar year</summary>
+            <ul class="annual-list" id="annual-returns"></ul>
+          </details>
+        </div>
+      </section>
+
       <section class="panel portfolio-models anchor" id="models" aria-labelledby="models-title">
         <div class="panel-header"><div><h2 id="models-title">Compare models</h2><p id="comparison-range">Historical simulation with a common comparison window.</p></div></div>
         <div class="table-scroll"><table aria-describedby="comparison-range">
           <thead><tr><th scope="col">Model</th><th scope="col">Return per year</th><th scope="col">Annual volatility</th><th scope="col">Worst drawdown</th><th scope="col">Paper return</th></tr></thead>
           <tbody id="models-body"><tr><td colspan="5">Loading models…</td></tr></tbody>
         </table></div>
-        <div class="selected-rules" id="model-rules" hidden><h3 id="model-rules-title">Model rules</h3><p id="model-description"></p><ul id="rules-list"></ul></div>
       </section>
 
       <section class="panel activity anchor" id="activity" aria-labelledby="activity-title">
