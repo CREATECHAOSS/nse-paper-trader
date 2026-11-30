@@ -123,18 +123,29 @@ async function loadData() {
     view.capital = data.capitals?.includes(preferences.capital) ? preferences.capital : fallbackCapital;
     view.model = defaultModel(data, preferences.model);
     const modelSelect = byId("model-select");
-    modelSelect.replaceChildren(...data.models.map((model) => {
+    const groups = new Map();
+    for (const model of data.models) {
+      const name = model.group || "Other models";
+      if (!groups.has(name)) {
+        const group = document.createElement("optgroup");
+        group.label = name;
+        groups.set(name, group);
+      }
       const option = recordElement("option", model.name);
       option.value = model.id;
-      return option;
-    }));
+      groups.get(name).append(option);
+    }
+    modelSelect.replaceChildren(...groups.values());
     modelSelect.value = view.model.id;
     modelSelect.disabled = false;
     const market = data.market || {};
+    const overdue = market.nextSession && Date.now() > Date.parse(`${market.nextSession}T21:30:00+05:30`);
     setText("market-date", market.session ? sessionDate(market.session) : "Awaiting data");
-    status(byId("feed-header").querySelector(".status-dot"), market.status === "ready" ? "ready" : "idle");
+    status(byId("feed-header").querySelector(".status-dot"), market.status === "ready" && !overdue ? "ready" : "idle");
     if (market.status === "stale") {
-      showFeed(market.detail || "Market data is delayed. This view shows the last verified snapshot.");
+      showFeed(market.detail || "Market data is delayed. This view shows the last verified snapshot.", true);
+    } else if (overdue) {
+      showFeed("The latest scheduled session has not been verified. Showing the last confirmed paper book.", true);
     } else if (market.status !== "ready") {
       showFeed(market.detail || "Paper tracking is waiting for its first verified market session.");
     } else {
@@ -214,9 +225,10 @@ function renderPaper() {
     return recordElement("li", `${tradeSide(order.side)} ${order.symbol || ""}${units}${target}${date}`);
   }));
   planList.hidden = !planned.length;
-  const hold = /hold|current/i.test(account?.status || "") && !planned.length;
+  const hold = /^hold/i.test(nextText) && !planned.length;
   setText("signal-title", planned.length ? "Planned paper orders" : "Next paper action");
-  setText("signal-note", nextText || (account ? "No order is scheduled in the latest snapshot." : "Research and benchmark models do not place paper orders."));
+  const plannedSession = planned.length && account.nextSession ? ` · ${sessionDate(account.nextSession)}` : "";
+  setText("signal-note", nextText ? nextText + plannedSession : (account ? "No order is scheduled in the latest snapshot." : "Research and benchmark models do not place paper orders."));
   status(byId("signal-dot"), hold ? "ready" : "idle");
 
   const trades = allTrades.slice().reverse();
@@ -270,8 +282,7 @@ function renderModels() {
 }
 
 function benchmark() {
-  return view.data.models.find((model) => model.kind === "benchmark" && /nifty[ -]*50/i.test(model.name))
-    || view.data.models.find((model) => model.kind === "benchmark");
+  return view.data.models.find((model) => model.id === "nifty-buy-and-hold");
 }
 
 function readSeries(raw, color, name) {
